@@ -7,3 +7,4 @@ L'objectif du projet sera de coder deux éléments distincts :
 
 Il restera ensuite à entraîner l'ia à faire atterrir en sécurité la fusée.
 
+La partie graphique ne sera pas faite à la main car ce n'est pas les compétences que je veux développer à l'aide de ce projet.
