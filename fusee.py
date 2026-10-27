@@ -21,7 +21,7 @@ class Fusee:
 
     def reset(self):
         self.x=self.rng.uniform(-200,200)
-        self.y=self.rng.iniform(1000,2000)
+        self.y=self.rng.uniform(1000,2000)
         self.vx=self.rng.uniform(-20,20)
         self.vy=self.rng.uniform(-150,-50)
         self.theta=self.rng.uniform(np.radians(-10),np.radians(10))
@@ -33,18 +33,24 @@ class Fusee:
 
     def step(self, t1, t2, dt):
         #Avance la simulation de dt avec les sorties du réseau t1, t2 ∈ [0,1]
-        if max(self.m_c,0)==0:
+        if self.m_c<=0:
             self.F=0
         else :
             self.F=t1*self.F_max
-            self.phi=t2*self.phi_max
-        self.ax=(1/(self.m_c + self.m_seche))*(-self.F*np.sin(self.theta + self.phi)-0.5*self.rho0*np.exp(-self.y/self.H)*self.Cd*self.S*np.sqrt(self.vx + self.vy)*self.vx)
-        self.ay=(1/(self.m_c + self.m_seche))*(-(self.m_c + self.m_seche)*self.g + self.F*np.cos(self.theta + self.phi)-0.5*self.rho0*np.exp(-self.y/self.H)*self.Cd*self.S*np.sqrt(self.vx + self.vy)*self.vy)
-        self.vx=self.ax*dt
-        self.vy=self.ay*dt
-        self.x=self.vx*dt
-        self.y=self.vy*dt
-        self.m_c=(-self.F/(self.go*self.Isp))*dt
+        self.phi=(2*t2-1)*self.phi_max
+        D=0.5*self.rho0*np.exp(-self.y/self.H)*self.Cd*self.S*np.sqrt(self.vx**2 + self.vy**2)
+        M=self.m_c + self.m_seche
+        ax=(1/M)*(-self.F*np.sin(self.theta + self.phi) - D*self.vx)
+        ay=(1/M)*(-M*self.g + self.F*np.cos(self.theta + self.phi) - D*self.vy)
+        atheta=-6*self.F*np.sin(self.phi)/(M*self.L)
+        self.omega+=atheta*dt
+        self.theta+=self.omega*dt
+        self.vx+=ax*dt
+        self.vy+=ay*dt
+        self.x+=self.vx*dt
+        self.y+=self.vy*dt
+        self.m_c+=(-self.F/(self.g0*self.Isp))*dt
+        self.m_c=max(0.0,self.m_c)
         self.t+=dt
         self.verifier_fin()
     
