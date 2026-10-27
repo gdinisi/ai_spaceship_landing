@@ -13,7 +13,20 @@ class Fusee:
     H = 8500.0             # m
     Cd = 1.0
     S = 11.0               # m2
-    x_pad = 0.0
+    x_pad= 0.0
+    tol_x=20.0
+    tol_vx=2.0
+    tol_vy=5.0             # m/s
+    tol_theta=np.radians(5)
+    tol_omega=0.1          # rad/s
+    t_max=60.0             #s
+    x_lim=1000.0
+    y_lim=3000.0
+    theta_lim=np.pi/2
+
+
+
+
 
     def __init__(self, rng):
         self.rng = rng
@@ -29,9 +42,11 @@ class Fusee:
         self.m_c = self.m_c0
         self.t = 0.0
         self.fini = False
-        self.resultat = None   # "succes", "crash", "sortie", "temps"
+        self.resultat = None
 
     def step(self, t1, t2, dt):
+        if self.fini:
+            return
         #Avance la simulation de dt avec les sorties du réseau t1, t2 ∈ [0,1]
         if self.m_c<=0:
             self.F=0
@@ -56,10 +71,49 @@ class Fusee:
     
 
     def verifier_fin(self):
+
         """Met à jour self.fini et self.resultat."""
-        pass  # TODO
+        if abs(self.theta)>self.theta_lim:
+            self.fini=True
+            self.resultat="bascule"
+            return
+
+        if abs(self.x-self.x_pad)>self.x_lim:
+            self.fini=True
+            self.resultat="sortie"
+            return
+
+        if abs(self.y)>self.y_lim:
+            self.fini=True
+            self.resultat="sortie"
+            return
+
+        y_base=self.y-0.5*self.L*np.cos(self.theta)
+        if y_base<=0:
+            if (
+                abs(self.vy)<self.tol_vy 
+                and abs(self.vx)<self.tol_vx 
+                and abs(self.theta)<self.tol_theta
+                and abs(self.omega)<self.tol_omega 
+                and abs(self.x-self.x_pad)<self.tol_x
+             ):
+
+                self.fini=True
+                self.resultat="succes"
+                return
+            else :
+                self.fini=True
+                self.resultat="crash"
+                return
+        
+        if self.t>self.t_max:
+            self.fini=True
+            self.resultat="temps"
+            return
+
+        
 
     def etat(self):
-        """Renvoie le vecteur d'état sous forme de tableau numpy."""
+        #Renvoie le vecteur d'état sous forme de tableau numpy
         return np.array([self.x, self.y, self.vx, self.vy,
                          self.theta, self.omega, self.m_c])
