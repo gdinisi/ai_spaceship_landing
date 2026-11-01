@@ -7,6 +7,12 @@ N_sortie=2
 N_cachee=16
 graine=3
 P=N_cachee*N_entree+N_cachee+N_sortie*N_cachee+N_sortie
+ECHELLE_X=200
+ECHELLE_Y=2000
+ECHELLE_VX=20
+ECHELLE_VY=150
+ECHELLE_THETA=np.radians(10)
+ECHELLE_OMEGA=0.5
 
 def sigmoide (x):
     return 1/(1+np.exp(-x))
@@ -15,9 +21,9 @@ def tanh(x):
     return np.tanh(x)
     
 def init_poids(rng):
-    W1=rng.standard_normal((N_cachee, N_entree))
+    W1=rng.standard_normal((N_cachee, N_entree))/np.sqrt(N_entree)
     B1=np.zeros((N_cachee,1))
-    W2=rng.standard_normal((N_sortie,N_cachee))
+    W2=rng.standard_normal((N_sortie,N_cachee))/np.sqrt(N_cachee)
     B2=np.zeros((N_sortie,1))
     return W1,B1,W2,B2
 
@@ -55,11 +61,25 @@ def reconstruire (genome):
 
     return W1,B1,W2,B2
 
+def normaliser(fusee):
+    y_base=fusee.y-0.5*fusee.L*np.cos(fusee.theta)
+    etat=np.array([
+        (fusee.x-fusee.x_pad)/ECHELLE_X,
+        y_base/ECHELLE_Y,
+        fusee.vx/ECHELLE_VX,
+        fusee.vy/ECHELLE_VY,
+        fusee.theta/ECHELLE_THETA,
+        fusee.omega/ECHELLE_OMEGA,
+        fusee.m_c/fusee.m_c0
+    ])
+    assert np.shape(etat)==(N_entree,)
+    return etat
+
 
 if __name__ =="__main__":
     rng=np.random.default_rng(graine)
     W1,B1,W2,B2=init_poids(rng)
-    x=Fusee(rng).etat()
+    x=normaliser(Fusee(rng))
     #x=np.zeros((N_entree,1))
     print(propagation(x,W1,B1,W2,B2))
 
@@ -78,6 +98,23 @@ if __name__ =="__main__":
     t1bis,t2bis=propagation(x,W1bis,B1bis,W2bis,B2bis)
     assert t1==t1bis
     assert t2==t2bis
-    
+
+    fusee1=Fusee(rng)
+    fusee2=Fusee(rng)
+    print(normaliser(fusee1))
+    print(normaliser(fusee2))
+
+    fusee1.y=1500
+    X=normaliser(fusee1)
+    print(propagation(X,W1,B1,W2,B2))
+    X=fusee1.etat()
+    print(propagation(X,W1,B1,W2,B2))
+   
+    fusee1.y=1400
+    X=normaliser(fusee1)
+    print(propagation(X,W1,B1,W2,B2))
+    X=fusee1.etat()
+    print(propagation(X,W1,B1,W2,B2))
+
     print("Tous les tests passent")
 
