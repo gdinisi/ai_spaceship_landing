@@ -12,7 +12,7 @@ ECHELLE_Y=2000
 ECHELLE_VX=20
 ECHELLE_VY=150
 ECHELLE_THETA=np.radians(10)
-ECHELLE_OMEGA=0.5
+ECHELLE_OMEGA=0.3
 
 def sigmoide (x):
     return 1/(1+np.exp(-x))

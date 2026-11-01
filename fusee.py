@@ -7,7 +7,7 @@ class Fusee:
     m_c0 = 4000.0          # kg de carburant au départ
     L = 42.0               # m
     F_max = 850000.0       # N
-    phi_max = np.radians(10)
+    phi_max = np.radians(5)
     Isp = 280.0            # s
     rho0 = 1.225           # kg/m3
     H = 8500.0             # m

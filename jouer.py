@@ -3,8 +3,8 @@ import pygame
 
 from fusee import Fusee
 from affichage import Affichage, ControleTemps
+from evaluation import DT
 
-DT = 0.02
 vitesse_gaz=0.007 #variation par image
 vitesse_tuyere=0.02 #variation par image
 
