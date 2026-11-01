@@ -45,7 +45,7 @@ def cout (fusee):
     return score
 
 def fusee_test(x, y_base, vx, vy, theta, omega, resultat):
-    fusee = Fusee(rng)
+    fusee = Fusee(np.random.default_rng(0))
     fusee.x = fusee.x_pad + x
     fusee.y = y_base + 0.5 * fusee.L * np.cos(theta)
     fusee.vx = vx
@@ -55,9 +55,21 @@ def fusee_test(x, y_base, vx, vy, theta, omega, resultat):
     fusee.resultat = resultat
     fusee.fini = True
     return fusee
+
+def evaluer(genome,graines):
+    couts=[]
+    for g in graines :
+        rng_depart=np.random.default_rng(g)
+        fusee=Fusee(rng_depart)
+        fusee=voler(genome,fusee)
+        couts.append(cout(fusee))
+    return float(np.mean(couts))
+
+
     
 
 if __name__ == "__main__":
+    #test du genome nul
     rng=np.random.default_rng(graine)
     fusee=Fusee(rng)
     genome=np.zeros(P)
@@ -70,6 +82,7 @@ if __name__ == "__main__":
     print(f"etat final de la fusee : {fusee.etat()}")
     print(f"cout : {cout(fusee)}")
 
+    #test de 5 genomes aléatoires
     for _ in range(5):
         fusee=Fusee(rng)
         W1,B1,W2,B2=init_poids(rng)
@@ -84,9 +97,45 @@ if __name__ == "__main__":
         print(f"etat final de la fusee : {fusee.etat()}")
         print(f"cout : {cout(fusee)}")
     
+    #test des valeurs des couts en fonction des cas limites
     print(f"succès parfait : {cout(fusee_test(0, 0, 0, 0, 0, 0, 'succes'))}")
     print(f"succès limite : {cout(fusee_test(19.9, 0, 1.99, -4.99, np.radians(4.9), 0.099, 'succes'))}")
     print(f"crash 10 m/s : {cout(fusee_test(0, 0, 0, -10, 0, 0, 'crash'))}")
     print(f"crash 80 m/s : {cout(fusee_test(0, 0, 0, -80, 0, 0, 'crash'))}")
     print(f"bascule 1000 m : {cout(fusee_test(0, 1000, 0, 0, np.pi/2, 0.02, 'bascule'))}")
     print(f"bascule 5 m à 80 m/s : {cout(fusee_test(0, 5, 0, -80, np.pi/2, 0.02, 'bascule'))}")
+
+    #test qui compare deux générateurs créés avec la même graine
+    fusee1=Fusee(np.random.default_rng(100))
+    fusee2=Fusee(np.random.default_rng(100))
+    graines=[0,1,2,3,4]
+    assert np.array_equal(fusee1.etat(),fusee2.etat())
+
+    #test de 
+    W1,B1,W2,B2=init_poids(rng)
+    genome=aplatir(W1,B1,W2,B2)
+    assert evaluer(genome,graines)==evaluer(genome,graines)
+
+    #comparation de deux listes de graines différentes
+    print(f"cout avec la premiere liste de graine : {evaluer(genome,[0,1,2,3,4])}")
+    print(f"cout avec la deuxième liste de graine : {evaluer(genome,[6,7,8,9,10])}")
+
+    
+    debut=time.perf_counter()
+    graines=[0,1,2,3,4]
+    couts=[]
+    for i in range (10):
+        W1,B1,W2,B2=init_poids(rng)
+        genome=aplatir(W1,B1,W2,B2)
+        couts.append(evaluer(genome,graines))
+    fin=time.perf_counter()-debut
+    print(f"liste de couts : {couts}")
+    print(f"temps totale : {fin}")
+    print(f"temps par genome : {fin/10}")
+    print(f"temps estimer pour une génération de 100 individus : {10*fin}")
+    print(f"cout min = {np.min(couts)}")
+    print(f"cout max = {np.max(couts)}")
+    print(f"cout moy = {np.mean(couts)}")
+
+
+
