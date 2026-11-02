@@ -93,8 +93,7 @@ def main():
             if fusee.fini:
                 break
 
-        aff.dessiner(fusee.etat(), t1, t2, temps, fusee.resultat or "en cours")
-
+        aff.dessiner(fusee.etat(), fusee.F / fusee.F_max, t2, temps, fusee.resultat or "en cours")
     pygame.quit()
 
 if __name__ == "__main__":

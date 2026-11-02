@@ -13,7 +13,7 @@ SIGMA=0.05
 NOMBRE_GENERATIONS=50
 NOMBRE_DEPARTS=5
 
-FICHIER_DEPART = "meilleur_genome.npy"
+FICHIER_DEPART = None
 FICHIER_SORTIE = "genome_demarrage_chaud.npy"
 
 def population_initiale(rng):
@@ -87,4 +87,4 @@ if __name__=="__main__":
         plt.xlabel("Numéro de la génération")
         plt.ylabel("Coût")
         plt.legend()
-        plt.savefig("evolution.png")
+        plt.savefig("evolution.png")524554

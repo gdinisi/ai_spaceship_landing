@@ -8,12 +8,13 @@ DT=0.02
 ECHELLE_ALTITUDE=50
 MALUS=20
 BONUS=10
-POIDS_X=1
+POIDS_X=3
 POIDS_Y=1
 POIDS_VX=1
 POIDS_VY=1
 POIDS_THETA=1
 POIDS_OMEGA=1
+POIDS_CARBURANT=3
 
 
 
@@ -34,6 +35,7 @@ def cout (fusee):
     score+=POIDS_THETA*abs(fusee.theta)/fusee.tol_theta
     score+=POIDS_OMEGA*abs(fusee.omega)/fusee.tol_omega
     score+=POIDS_Y*max(0.0,y_base)/ECHELLE_ALTITUDE
+    score+=POIDS_CARBURANT*(fusee.m_c/fusee.m_c0)
     if fusee.resultat=="succes":
         score-=BONUS
     if fusee.resultat=="sortie":

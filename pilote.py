@@ -2,7 +2,7 @@ import numpy as np
 from fusee import Fusee
 
 #constantes du réseau
-N_entree=7
+N_entree=8
 N_sortie=2
 N_cachee=16
 graine=3
@@ -71,6 +71,7 @@ def normaliser(fusee):
         fusee.theta/ECHELLE_THETA,
         fusee.omega/ECHELLE_OMEGA,
         fusee.m_c/fusee.m_c0
+        (fusee.n_allumages_max-fusee.n_allumages)/fusee.n_allumages_max
     ])
     assert np.shape(etat)==(N_entree,)
     return etat

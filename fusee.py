@@ -23,8 +23,8 @@ class Fusee:
     x_lim=1000.0
     y_lim=3000.0
     theta_lim=np.pi/2
-
-
+    t1_min = 0.4
+    n_allumages_max = 3
 
 
 
@@ -40,6 +40,10 @@ class Fusee:
         self.theta=self.rng.uniform(np.radians(-10),np.radians(10))
         self.omega=self.rng.uniform(-0.05,0.05)
         self.m_c = self.m_c0
+        self.F = 0.0
+        self.phi = 0.0
+        self.n_allumages = 0
+        self.moteur_allume = False
         self.t = 0.0
         self.fini = False
         self.resultat = None
@@ -48,10 +52,18 @@ class Fusee:
         if self.fini:
             return
         #Avance la simulation de dt avec les sorties du réseau t1, t2 ∈ [0,1]
-        if self.m_c<=0:
-            self.F=0
-        else :
-            self.F=t1*self.F_max
+        demande = self.m_c > 0 and t1 >= self.t1_min
+        if demande and not self.moteur_allume:
+            if self.n_allumages < self.n_allumages_max:
+                self.n_allumages += 1
+                self.moteur_allume = True
+        elif not demande:
+            self.moteur_allume = False
+
+        if self.moteur_allume:
+            self.F = t1 * self.F_max
+        else:
+            self.F = 0.0
         self.phi=(2*t2-1)*self.phi_max
         D=0.5*self.rho0*np.exp(-self.y/self.H)*self.Cd*self.S*np.sqrt(self.vx**2 + self.vy**2)
         M=self.m_c + self.m_seche
