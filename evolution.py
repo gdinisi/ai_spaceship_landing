@@ -1,0 +1,77 @@
+import numpy as np
+from pilote import init_poids,P,aplatir
+from evaluation import evaluer
+import time
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.ticker import MaxNLocator
+
+TAILLE_POPULATION=100
+NOMBRE_PARENTS=10
+SIGMA=0.05
+NOMBRE_GENERATIONS=3
+NOMBRE_DEPARTS=5
+
+def population_initiale(rng):
+    population=[]
+    for _ in range (TAILLE_POPULATION):
+        W1,B1,W2,B2=init_poids(rng)
+        genome=aplatir(W1,B1,W2,B2)
+        population.append(genome)
+    population=np.array(population)
+    assert np.shape(population)==(TAILLE_POPULATION,P)
+    return population
+
+def generation_suivante(population,rng):
+    graines=rng.integers(0,10**9,size=NOMBRE_DEPARTS)
+    couts=[]
+    for i in range (len(population)):
+        couts.append(evaluer(population[i],graines))
+    indices=np.argsort(couts)
+    parents=[]
+    nouvelle_population=[population[indices[0]]]
+    for i in range (NOMBRE_PARENTS):
+        parents.append(population[indices[i]])
+    for i in range (TAILLE_POPULATION-1):
+        parent=parents[rng.integers(0,NOMBRE_PARENTS)]
+        enfant=parent+SIGMA*rng.standard_normal(P)
+        nouvelle_population.append(enfant)
+    assert len(nouvelle_population)==TAILLE_POPULATION
+    return np.array(nouvelle_population),np.min(couts),np.mean(couts)
+
+if __name__=="__main__":
+    rng=np.random.default_rng(0)
+    population=population_initiale(rng)
+    graines_test=rng.integers(0,10**9,size=20)
+    meilleurs_couts=[]
+    couts_moy=[]
+    couts_de_validation=[]
+    record=np.inf
+    debut=time.perf_counter()
+    for i in range(NOMBRE_GENERATIONS):
+        population, meilleur_cout, cout_moy =generation_suivante(population,rng)
+        meilleurs_couts.append(meilleur_cout)
+        couts_moy.append(cout_moy)
+        meilleur_cout_jeu_test =evaluer(population[0],graines_test)
+        couts_de_validation.append(meilleur_cout_jeu_test)
+        print(f"gen {i+1} | moyen {couts_moy[i]:.1f} | validation {couts_de_validation[i]:.1f} | meilleur {meilleurs_couts[i]:.1f} | {time.perf_counter()-debut:.1f} s")
+        if couts_de_validation[i]<record:
+            record=couts_de_validation[i]
+            np.save("meilleur_genome.npy",population[0])
+            print("**nouveau record**")
+        plt.clf()
+        plt.plot(np.arange(1,1+len(couts_moy)),couts_moy,label="Coût moyen de la population")
+        plt.plot(np.arange(1,1+len(meilleurs_couts)),meilleurs_couts,label="Meilleur coût")
+        plt.plot(np.arange(1,1+len(couts_de_validation)),couts_de_validation,label="Coût de validation")
+        plt.gca().xaxis.set_major_locator(MaxNLocator(integer=True))
+        plt.xlabel("Numéro de la génération")
+        plt.ylabel("Coût")
+        plt.legend()
+        plt.savefig("evolution.png")
+        
+
+
+    
+
+    
