@@ -13,6 +13,9 @@ SIGMA=0.05
 NOMBRE_GENERATIONS=50
 NOMBRE_DEPARTS=5
 
+FICHIER_DEPART = "meilleur_genome.npy"
+FICHIER_SORTIE = "genome_demarrage_chaud.npy"
+
 def population_initiale(rng):
     population=[]
     for _ in range (TAILLE_POPULATION):
@@ -21,6 +24,15 @@ def population_initiale(rng):
         population.append(genome)
     population=np.array(population)
     assert np.shape(population)==(TAILLE_POPULATION,P)
+    return population
+
+def population_depuis_genome(genome, rng):
+    assert np.shape(genome) == (P,)
+    population = [genome.copy()]
+    for _ in range(TAILLE_POPULATION - 1):
+        population.append(genome + SIGMA * rng.standard_normal(P))
+    population = np.array(population)
+    assert np.shape(population) == (TAILLE_POPULATION, P)
     return population
 
 def generation_suivante(population,rng):
@@ -42,8 +54,15 @@ def generation_suivante(population,rng):
 
 if __name__=="__main__":
     rng=np.random.default_rng(0)
-    population=population_initiale(rng)
-    graines_test=rng.integers(0,10**9,size=20)
+    graines_test=np.random.default_rng(12345).integers(0,10**9,size=20)
+
+    if FICHIER_DEPART is None:
+        population=population_initiale(rng)
+    else:
+        population=population_depuis_genome(np.load(FICHIER_DEPART),rng)
+        print(f"démarrage à chaud depuis {FICHIER_DEPART}")
+        print(f"coût de validation du pilote de départ : {evaluer(population[0],graines_test):.1f}")
+
     meilleurs_couts=[]
     couts_moy=[]
     couts_de_validation=[]
@@ -58,7 +77,7 @@ if __name__=="__main__":
         print(f"gen {i+1} | moyen {couts_moy[i]:.1f} | validation {couts_de_validation[i]:.1f} | meilleur {meilleurs_couts[i]:.1f} | {time.perf_counter()-debut:.1f} s")
         if couts_de_validation[i]<record:
             record=couts_de_validation[i]
-            np.save("meilleur_genome.npy",population[0])
+            np.save(FICHIER_SORTIE,population[0])
             print("**nouveau record**")
         plt.clf()
         plt.plot(np.arange(1,1+len(couts_moy)),couts_moy,label="Coût moyen de la population")
