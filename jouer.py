@@ -1,15 +1,19 @@
+from pathlib import Path
+
 import numpy as np
 import pygame
 
 from fusee import Fusee
 from affichage import Affichage, ControleTemps
 from evaluation import DT
+from pilote import reconstruire, normaliser, propagation
+
+FICHIER_GENOME = Path(__file__).parent / "meilleur_genome.npy"
 
 vitesse_gaz=0.007 #variation par image
 vitesse_tuyere=0.02 #variation par image
 
 def commande_clavier(touches,t1,t2):
-    #touches = pygame.key.get_pressed()
 
     if touches[pygame.K_z]:
         t1+=vitesse_gaz
@@ -37,6 +41,23 @@ def commande_clavier(touches,t1,t2):
         
     return t1,t2
 
+def charger_pilote(chemin):
+    if not chemin.exists():
+        print(f"Aucun génome trouvé ({chemin.name}) : pilote auto indisponible.")
+        return None
+    genome = np.load(chemin)
+    return reconstruire(genome)
+
+def commande_reseau(fusee, poids):
+    W1, B1, W2, B2 = poids
+    return propagation(normaliser(fusee), W1, B1, W2, B2)
+
+def afficher_mode(auto):
+    if auto:
+        pygame.display.set_caption("Pilote AUTO  -  I : reprendre la main")
+    else:
+        pygame.display.set_caption("Pilote MANUEL  -  I : pilote auto")
+
 def main():
     rng = np.random.default_rng()
     fusee = Fusee(rng)
@@ -44,6 +65,10 @@ def main():
     temps = ControleTemps(dt=DT, fps=aff.FPS)
     t1 = 0.0
     t2=0.5
+
+    poids = charger_pilote(FICHIER_GENOME)
+    auto = poids is not None
+    afficher_mode(auto)
 
     while aff.ouverte:
         for event in pygame.event.get():
@@ -54,9 +79,16 @@ def main():
                 t1=0.0
                 t2=0.5
                 aff.reinitialiser()
-        t1, t2 = commande_clavier(pygame.key.get_pressed(),t1,t2)
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_i and poids is not None:
+                auto = not auto
+                afficher_mode(auto)
+
+        if not auto:
+            t1, t2 = commande_clavier(pygame.key.get_pressed(),t1,t2)
 
         for _ in range (temps.pas_a_faire()):
+            if auto:
+                t1, t2 = commande_reseau(fusee, poids)
             fusee.step(t1,t2,DT)
             if fusee.fini:
                 break
