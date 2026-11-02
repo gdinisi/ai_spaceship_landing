@@ -9,12 +9,13 @@ from matplotlib.ticker import MaxNLocator
 
 TAILLE_POPULATION=100
 NOMBRE_PARENTS=10
-SIGMA=0.05
+SIGMA=0.02
 NOMBRE_GENERATIONS=100
-NOMBRE_DEPARTS=5
+NOMBRE_DEPARTS=10
 
-FICHIER_DEPART = None
-FICHIER_SORTIE = "genome_demarrage_chaud.npy"
+FICHIER_DEPART = "genome_demarrage_chaud.npy"
+FICHIER_SORTIE = "genome_v2.npy"
+FICHIER_COURBE = "evolution2.png"
 
 def population_initiale(rng):
     population=[]
@@ -56,17 +57,18 @@ if __name__=="__main__":
     rng=np.random.default_rng(0)
     graines_test=np.random.default_rng(12345).integers(0,10**9,size=20)
 
+    record=np.inf
     if FICHIER_DEPART is None:
         population=population_initiale(rng)
     else:
         population=population_depuis_genome(np.load(FICHIER_DEPART),rng)
+        record=evaluer(population[0],graines_test)
         print(f"démarrage à chaud depuis {FICHIER_DEPART}")
-        print(f"coût de validation du pilote de départ : {evaluer(population[0],graines_test):.1f}")
+        print(f"coût de validation du pilote de départ : {record:.1f}")
 
     meilleurs_couts=[]
     couts_moy=[]
     couts_de_validation=[]
-    record=np.inf
     debut=time.perf_counter()
     for i in range(NOMBRE_GENERATIONS):
         population, meilleur_cout, cout_moy =generation_suivante(population,rng)
@@ -87,4 +89,4 @@ if __name__=="__main__":
         plt.xlabel("Numéro de la génération")
         plt.ylabel("Coût")
         plt.legend()
-        plt.savefig("evolution.png")
+        plt.savefig(FICHIER_COURBE)
