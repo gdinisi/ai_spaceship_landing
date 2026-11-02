@@ -10,7 +10,7 @@ from matplotlib.ticker import MaxNLocator
 TAILLE_POPULATION=100
 NOMBRE_PARENTS=10
 SIGMA=0.05
-NOMBRE_GENERATIONS=3
+NOMBRE_GENERATIONS=50
 NOMBRE_DEPARTS=5
 
 def population_initiale(rng):
@@ -69,9 +69,3 @@ if __name__=="__main__":
         plt.ylabel("Coût")
         plt.legend()
         plt.savefig("evolution.png")
-        
-
-
-    
-
-    
