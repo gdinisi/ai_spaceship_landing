@@ -35,7 +35,7 @@ def cout (fusee):
     score+=POIDS_THETA*abs(fusee.theta)/fusee.tol_theta
     score+=POIDS_OMEGA*abs(fusee.omega)/fusee.tol_omega
     score+=POIDS_Y*max(0.0,y_base)/ECHELLE_ALTITUDE
-    score+=POIDS_CARBURANT*((fusee.m_c0-fusee.m_c)/fusee.m_c0)
+    score+=POIDS_CARBURANT*(fusee.m_c0-fusee.m_c)/fusee.m_c0
     if fusee.resultat=="succes":
         score-=BONUS
     if fusee.resultat=="sortie":
@@ -138,6 +138,12 @@ if __name__ == "__main__":
     print(f"cout min = {np.min(couts)}")
     print(f"cout max = {np.max(couts)}")
     print(f"cout moy = {np.mean(couts)}")
+
+    succes_plein=fusee_test(0, 0, 0, 0, 0, 0, 'succes')
+    succes_vide=fusee_test(0, 0, 0, 0, 0, 0, 'succes')
+    succes_vide.m_c=0.0
+    assert cout(succes_plein) < cout(succes_vide)
+    assert cout(fusee_test(19.9, 0, 1.99, -4.99, np.radians(4.9), 0.099, 'succes')) < 0
 
 
 

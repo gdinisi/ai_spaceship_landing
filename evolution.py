@@ -9,13 +9,13 @@ from matplotlib.ticker import MaxNLocator
 
 TAILLE_POPULATION=100
 NOMBRE_PARENTS=10
-SIGMA=0.02
-NOMBRE_GENERATIONS=100
+SIGMA=0.05
+NOMBRE_GENERATIONS=200
 NOMBRE_DEPARTS=10
 
-FICHIER_DEPART = "genome_demarrage_chaud.npy"
-FICHIER_SORTIE = "genome_v2.npy"
-FICHIER_COURBE = "evolution2.png"
+FICHIER_DEPART = None
+FICHIER_SORTIE = "nouveau_genome_v1.npy"
+FICHIER_COURBE = "nouveau_evolution1.png"
 
 def population_initiale(rng):
     population=[]

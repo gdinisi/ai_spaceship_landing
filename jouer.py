@@ -8,7 +8,7 @@ from affichage import Affichage, ControleTemps
 from evaluation import DT
 from pilote import reconstruire, normaliser, propagation
 
-FICHIER_GENOME = Path(__file__).parent / "genome_v2.npy"
+FICHIER_GENOME = Path(__file__).parent / "genome_v4.npy"
 
 vitesse_gaz=0.007 #variation par image
 vitesse_tuyere=0.02 #variation par image
@@ -52,11 +52,9 @@ def commande_reseau(fusee, poids):
     W1, B1, W2, B2 = poids
     return propagation(normaliser(fusee), W1, B1, W2, B2)
 
-def afficher_mode(auto):
-    if auto:
-        pygame.display.set_caption("Pilote AUTO  -  I : reprendre la main")
-    else:
-        pygame.display.set_caption("Pilote MANUEL  -  I : pilote auto")
+def afficher_mode(auto, fusee):
+    mode = "AUTO  -  I : reprendre la main" if auto else "MANUEL  -  I : pilote auto"
+    pygame.display.set_caption(f"Pilote {mode}   |   allumages {fusee.n_allumages}/{fusee.n_allumages_max}")
 
 def main():
     rng = np.random.default_rng()
@@ -68,7 +66,7 @@ def main():
 
     poids = charger_pilote(FICHIER_GENOME)
     auto = poids is not None
-    afficher_mode(auto)
+    afficher_mode(auto,fusee)
 
     while aff.ouverte:
         for event in pygame.event.get():
@@ -81,7 +79,7 @@ def main():
                 aff.reinitialiser()
             if event.type == pygame.KEYDOWN and event.key == pygame.K_i and poids is not None:
                 auto = not auto
-                afficher_mode(auto)
+                afficher_mode(auto,fusee)
 
         if not auto:
             t1, t2 = commande_clavier(pygame.key.get_pressed(),t1,t2)
@@ -92,7 +90,7 @@ def main():
             fusee.step(t1,t2,DT)
             if fusee.fini:
                 break
-
+        afficher_mode(auto,fusee)
         aff.dessiner(fusee.etat(), fusee.F / fusee.F_max, t2, temps, fusee.resultat or "en cours")
     pygame.quit()
 

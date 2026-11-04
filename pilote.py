@@ -2,7 +2,7 @@ import numpy as np
 from fusee import Fusee
 
 #constantes du réseau
-N_entree=8
+N_entree=9
 N_sortie=2
 N_cachee=16
 graine=3
@@ -13,6 +13,7 @@ ECHELLE_VX=20
 ECHELLE_VY=150
 ECHELLE_THETA=np.radians(10)
 ECHELLE_OMEGA=0.3
+ECHELLE_MARGE=300
 
 def sigmoide (x):
     return 1/(1+np.exp(-x))
@@ -61,6 +62,15 @@ def reconstruire (genome):
 
     return W1,B1,W2,B2
 
+def marge_freinage(fusee, y_base):
+    M = fusee.m_seche + fusee.m_c
+    a_max = fusee.F_max / M - fusee.g
+    if fusee.vy < 0:
+        d_arret = fusee.vy**2 / (2 * a_max)
+    else:
+        d_arret = 0.0
+    return y_base - d_arret
+
 def normaliser(fusee):
     y_base=fusee.y-0.5*fusee.L*np.cos(fusee.theta)
     etat=np.array([
@@ -71,7 +81,8 @@ def normaliser(fusee):
         fusee.theta/ECHELLE_THETA,
         fusee.omega/ECHELLE_OMEGA,
         fusee.m_c/fusee.m_c0,
-        (fusee.n_allumages_max-fusee.n_allumages)/fusee.n_allumages_max
+        (fusee.n_allumages_max-fusee.n_allumages)/fusee.n_allumages_max,
+        marge_freinage(fusee, y_base)/ECHELLE_MARGE,
     ])
     assert np.shape(etat)==(N_entree,)
     return etat
