@@ -1,6 +1,6 @@
 import numpy as np
 from pilote import init_poids,P,aplatir
-from evaluation import evaluer
+from evaluation import evaluer,evaluer_detail
 import time
 import matplotlib
 matplotlib.use("Agg")
@@ -13,9 +13,9 @@ SIGMA=0.02
 NOMBRE_GENERATIONS=150
 NOMBRE_DEPARTS=10
 
-FICHIER_DEPART = "nouveau_genome_v1.npy"
-FICHIER_SORTIE = "nouveau_genome_v2.npy"
-FICHIER_COURBE = "nouveau_evolution2.png"
+FICHIER_DEPART = "nouveau_genome_v2.npy"
+FICHIER_SORTIE = "nouveau_genome_v3.npy"
+FICHIER_COURBE = "nouveau_evolution3.png"
 
 def population_initiale(rng):
     population=[]

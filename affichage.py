@@ -1,16 +1,16 @@
 """
 affichage.py — rendu graphique de la fusée avec pygame.
-
+ 
 Ce fichier ne fait AUCUNE physique : il lit l'état de la fusée et le dessine.
 Tout ce qui est décoratif (flamme, fumée, poussière, explosion, nuages) vit ici
 et n'a aucun effet sur la simulation.
-
+ 
 Contenu :
     ControleTemps  -> combien de pas de physique faire à chaque image (+ / − / pause)
     Affichage      -> fenêtre, caméra qui suit, décor, fusée, particules, HUD, minicarte
-
+ 
 Utilisation type (la boucle complète) :
-
+ 
     aff = Affichage(x_pad=0.0)
     temps = ControleTemps(dt=0.02, fps=aff.FPS)
     while aff.ouverte:
@@ -20,25 +20,27 @@ Utilisation type (la boucle complète) :
         for _ in range(temps.pas_a_faire()):
             ... un pas de physique ...
             if fin: break
-        aff.dessiner(etat, t1, t2, temps, statut)
-
-    etat   = (x, y, vx, vy, theta, omega, m_c)   (unités SI, angles en rad)
-    t1, t2 = commandes dans [0, 1]
-    statut = "en cours", ou le résultat de verifier_fin ("succes", "crash",
-             "bascule", "sortie", "temps"…) : seul le début du mot compte.
-
+        aff.dessiner(etat, t1, t2, temps, statut, phi_max=..., allumages=(n, n_max))
+ 
+    etat      = (x, y, vx, vy, theta, omega, m_c)   (unités SI, angles en rad)
+    t1, t2    = commandes dans [0, 1]
+    statut    = "en cours", ou le résultat de verifier_fin ("succes", "crash",
+                "bascule", "sortie", "temps"…) : seul le début du mot compte.
+    phi_max   = débattement maximal de la tuyère (rad), à prendre dans Fusee.phi_max
+    allumages = (allumages utilisés, allumages maximum), ou None pour ne pas l'afficher
+ 
 Touches gérées ici : + / −  (ou pavé numérique) vitesse du temps,  P pause,
 T trace de la trajectoire,  V vecteur vitesse,  molette zoom,  0 zoom auto.
 Lancer ce fichier directement montre une démo scriptée (sans physique).
 """
 import math
 import os
-
+ 
 import numpy as np
 import pygame
-
+ 
 DOSSIER_ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
-
+ 
 # Géométrie de la fusée (doit correspondre à fusee.py et aux sprites)
 L_FUSEE = 42.0
 PPM_SPRITE = 20.0            # px/m natifs des PNG
@@ -46,13 +48,13 @@ D_PIVOT_TUYERE = 17.6        # m sous le centre de masse
 L_TUYERE = 3.0               # m
 R_SORTIE_TUYERE = 1.3        # m
 ALT_PIEDS = 250.0            # sous cette altitude (base), les pieds sont déployés
-
+ 
 # Seuils de succès (pour colorer le HUD)
 SEUILS = dict(vy=5.0, vx=2.0, theta=math.radians(5), omega=0.1, dx=20.0)
-
+ 
 # Limites du monde (pour les repères)
 X_LIM, Y_PLAFOND = 1000.0, 3000.0
-
+ 
 # Couleurs
 BLANC = (235, 238, 245)
 GRIS = (150, 156, 170)
@@ -60,20 +62,20 @@ VERT = (90, 230, 130)
 ROUGE = (255, 95, 85)
 ORANGE = (255, 170, 60)
 JAUNE = (255, 220, 90)
-
-
+ 
+ 
 # ════════════════════════════════════════════════════════════════════════════
 #  Contrôle du temps
 # ════════════════════════════════════════════════════════════════════════════
 class ControleTemps:
     """Décide combien de pas de physique faire à chaque image.
-
+ 
     La physique garde toujours son dt : seul le NOMBRE de pas par image change.
     À ×1 et 50 fps avec dt = 0,02 s, on fait exactement 1 pas par image.
     Au ralenti (×0,5), on fait 1 pas une image sur deux.
     """
     VITESSES = [0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 32]
-
+ 
     def __init__(self, dt=0.02, fps=50):
         self.dt = dt
         self.fps = fps
@@ -81,17 +83,17 @@ class ControleTemps:
         self.pause = False
         self._reste = 0.0          # fraction de pas accumulée
         self.pas_derniere_image = 0
-
+ 
     @property
     def vitesse(self):
         return self.VITESSES[self.i]
-
+ 
     def plus_vite(self):
         self.i = min(self.i + 1, len(self.VITESSES) - 1)
-
+ 
     def moins_vite(self):
         self.i = max(self.i - 1, 0)
-
+ 
     def gerer_evenement(self, event):
         if event.type != pygame.KEYDOWN:
             return
@@ -102,7 +104,7 @@ class ControleTemps:
             self.moins_vite()
         elif event.key == pygame.K_p:
             self.pause = not self.pause
-
+ 
     def pas_a_faire(self):
         """Nombre de pas de physique à faire pour cette image."""
         if self.pause:
@@ -113,19 +115,19 @@ class ControleTemps:
         self._reste -= n
         self.pas_derniere_image = n
         return n
-
+ 
     @property
     def dt_image(self):
         """Temps simulé écoulé pendant la dernière image (sert aux particules)."""
         return self.pas_derniere_image * self.dt
-
+ 
     def texte(self):
         if self.pause:
             return "PAUSE"
         v = self.vitesse
         return f"x{v:g}" if v >= 1 else f"x1/{round(1 / v)}"
-
-
+ 
+ 
 # ════════════════════════════════════════════════════════════════════════════
 #  Outils de génération d'images (numpy -> Surface)
 # ════════════════════════════════════════════════════════════════════════════
@@ -133,14 +135,14 @@ def _surface_rgba(arr):
     arr = np.ascontiguousarray(np.clip(arr, 0, 255).astype(np.uint8))
     h, w = arr.shape[:2]
     return pygame.image.frombuffer(arr.tobytes(), (w, h), "RGBA").convert_alpha()
-
-
+ 
+ 
 def _surface_rgb(arr):
     arr = np.ascontiguousarray(np.clip(arr, 0, 255).astype(np.uint8))
     h, w = arr.shape[:2]
     return pygame.image.frombuffer(arr.tobytes(), (w, h), "RGB").convert()
-
-
+ 
+ 
 def _disque_doux(rayon, couleur, additif):
     """Petit disque flou. Additif : RGB pré-multiplié sur noir. Sinon : RGBA."""
     n = 2 * rayon + 2
@@ -155,20 +157,20 @@ def _disque_doux(rayon, couleur, additif):
     rgba[..., :3] = couleur[:3]
     rgba[..., 3] = a * (couleur[3] if len(couleur) > 3 else 255)
     return _surface_rgba(rgba)
-
-
+ 
+ 
 def _rampe(t, points):
     """Interpolation de couleur : points = [(t0, (r,g,b)), ...]"""
     ts = [p[0] for p in points]
     return tuple(float(np.interp(t, ts, [p[1][k] for p in points])) for k in range(3))
-
-
+ 
+ 
 # ════════════════════════════════════════════════════════════════════════════
 #  Particules (purement décoratives)
 # ════════════════════════════════════════════════════════════════════════════
 class Particules:
     """Système de particules vectorisé (numpy). Coordonnées MONDE (m)."""
-
+ 
     def __init__(self, capacite):
         self.cap = capacite
         self.pos = np.zeros((0, 2))
@@ -177,7 +179,7 @@ class Particules:
         self.vie = np.zeros(0)
         self.taille = np.zeros(0)      # rayon initial (m)
         self.croissance = np.zeros(0)  # m/s
-
+ 
     def ajouter(self, pos, vit, vie, taille, croissance):
         n = len(vie)
         if n == 0:
@@ -188,10 +190,10 @@ class Particules:
         self.vie = np.concatenate([self.vie, vie])[-self.cap:]
         self.taille = np.concatenate([self.taille, taille])[-self.cap:]
         self.croissance = np.concatenate([self.croissance, croissance])[-self.cap:]
-
+ 
     def vider(self):
         self.__init__(self.cap)
-
+ 
     def avancer(self, dt, frottement, gravite):
         if dt <= 0 or len(self.age) == 0:
             return
@@ -210,22 +212,22 @@ class Particules:
             sens = np.where(self.vit[sous, 0] >= 0, 1.0, -1.0)
             self.vit[sous, 0] += sens * 0.8 * vy
             self.vit[sous, 1] = 0.05 * vy
-
+ 
     @property
     def rapport_age(self):
         return np.clip(self.age / self.vie, 0, 1)
-
+ 
     @property
     def rayon(self):
         return self.taille + self.croissance * self.age
-
-
+ 
+ 
 # ════════════════════════════════════════════════════════════════════════════
 #  Affichage
 # ════════════════════════════════════════════════════════════════════════════
 class Affichage:
     FPS = 50
-
+ 
     def __init__(self, largeur=1280, hauteur=720, x_pad=0.0, titre="ai_spaceship_landing"):
         try:                                   # Windows : évite le flou dû à la mise à l'échelle 125 %/150 %
             import ctypes
@@ -240,20 +242,20 @@ class Affichage:
         self.ouverte = True
         self.x_pad = x_pad
         self.rng = np.random.default_rng()
-
+ 
         # Options d'affichage
         self.montrer_trace = True
         self.montrer_vecteur = False
         self.zoom_manuel = 1.0
-
+ 
         # Caméra : (cam_x, cam_y) = point du monde au centre de l'écran, zoom en px/m
         self.cam_x, self.cam_y, self.zoom = 0.0, 1500.0, 1.5
         self._camera_initialisee = False
-
+ 
         self._charger_sprites()
         self._preparer_decor()
         self._preparer_polices()
-
+ 
         self.fumee = Particules(1500)
         self.feu = Particules(900)
         self.debris = Particules(600)
@@ -264,17 +266,17 @@ class Affichage:
         self.t_sim = 0.0
         self._cache_disques = {}
         self._cache_echelle = {}
-
+ 
     # ─────────────────────────────── chargement ───────────────────────────────
     def _charger_sprites(self):
         def charge(nom):
             return pygame.image.load(os.path.join(DOSSIER_ASSETS, nom)).convert_alpha()
-
+ 
         self.img_corps = charge("fusee.png")
         self.img_corps_pieds = charge("fusee_pieds.png")
         self.img_tuyere = charge("tuyere.png")
         self.img_flamme = pygame.image.load(os.path.join(DOSSIER_ASSETS, "flamme.png")).convert()
-
+ 
     def _preparer_polices(self):
         mono = "consolas,dejavusansmono,menlo,couriernew"
         self.police = pygame.font.SysFont(mono, 16)
@@ -282,7 +284,7 @@ class Affichage:
         self.police_titre = pygame.font.SysFont("segoeui,dejavusans,arial", 40, bold=True)
         self.police_sous_titre = pygame.font.SysFont("segoeui,dejavusans,arial", 20)
         self._cache_textes = {}
-
+ 
     def _texte(self, txt, couleur=BLANC, police=None):
         police = police or self.police
         cle = (txt, couleur, id(police))
@@ -293,11 +295,11 @@ class Affichage:
             s = police.render(txt, True, couleur)
             self._cache_textes[cle] = s
         return s
-
+ 
     def _preparer_decor(self):
         W, H = self.W, self.H
         rng = np.random.default_rng(3)
-
+ 
         # Ciel : dégradé crépusculaire (bas chaud, haut sombre) et ciel d'altitude
         t = np.linspace(0, 1, H)[:, None]
         bas = np.array([255, 160, 110]) * 0.85
@@ -308,7 +310,7 @@ class Affichage:
         self.ciel_bas = _surface_rgb(np.repeat(c[:, None, :], W, axis=1).reshape(H, W, 3))
         c2 = haut * 0.55 + (milieu * 0.6 - haut * 0.55) * t ** 1.5
         self.ciel_haut = _surface_rgb(np.repeat(c2[:, None, :], W, axis=1).reshape(H, W, 3))
-
+ 
         # Étoiles (espace écran, léger défilement)
         self.etoiles = pygame.Surface((W, H), pygame.SRCALPHA)
         for _ in range(260):
@@ -316,7 +318,7 @@ class Affichage:
             b = int(rng.integers(120, 255))
             r = 1 if rng.random() < 0.85 else 2
             pygame.draw.circle(self.etoiles, (b, b, min(255, b + 20), b), (int(x), int(y)), r)
-
+ 
         # Montagnes (deux plans de parallaxe), coordonnées "monde" fictives
         def crete(n, amp, rugosite, graine):
             g = np.random.default_rng(graine)
@@ -327,13 +329,13 @@ class Affichage:
                 h += a * np.sin(xs / 6000 * np.pi * f * 3 + ph)
             h = (h - h.min()) / np.ptp(h)
             return xs, 0.25 * amp + 0.75 * amp * h
-
+ 
         self.montagnes = [
             # (xs, hauteurs, parallaxe, couleur)
             (*crete(240, 520, 1.0, 11), 0.15, (58, 64, 98)),
             (*crete(240, 300, 1.6, 12), 0.35, (34, 38, 62)),
         ]
-
+ 
         # Nuages : sprites flous placés dans le monde
         self.nuages = []
         for _ in range(45):
@@ -342,14 +344,14 @@ class Affichage:
             x = rng.uniform(-1500, 1500)
             y = rng.uniform(450, 2900)
             self.nuages.append((x, y, largeur_m, hauteur_m, self._sprite_nuage(rng)))
-
+ 
         # Halo de lumière au sol (additif)
         n = 128
         yy, xx = np.mgrid[0:n, 0:n]
         d = np.sqrt(((xx - n / 2) / (n / 2)) ** 2 + ((yy - n / 2) / (n / 2)) ** 2)
         a = np.clip(1 - d, 0, 1) ** 2
         self.halo = _surface_rgb(np.array([255, 150, 60])[None, None, :] * a[..., None])
-
+ 
     def _sprite_nuage(self, rng):
         w, h = 240, 80
         img = np.zeros((h, w))
@@ -369,7 +371,7 @@ class Affichage:
         rgba[..., :3] = haut * (1 - tt) + bas * tt
         rgba[..., 3] = img * 150
         return _surface_rgba(rgba)
-
+ 
     # ─────────────────────────────── événements ───────────────────────────────
     def gerer_evenement(self, event):
         if event.type == pygame.QUIT:
@@ -385,7 +387,7 @@ class Affichage:
                 self.zoom_manuel = 1.0
         elif event.type == pygame.MOUSEWHEEL:
             self.zoom_manuel = float(np.clip(self.zoom_manuel * 1.12 ** event.y, 0.25, 4.0))
-
+ 
     def reinitialiser(self):
         """À appeler quand on relance un épisode."""
         self.fumee.vider()
@@ -396,17 +398,17 @@ class Affichage:
         self.statut_precedent = "en cours"
         self._camera_initialisee = False
         self.t_sim = 0.0
-
+ 
     # ─────────────────────────────── caméra ───────────────────────────────────
     def monde_vers_ecran(self, x, y):
         return (self.W / 2 + (x - self.cam_x) * self.zoom,
                 self.H / 2 - (y - self.cam_y) * self.zoom)
-
+ 
     def _monde_vers_ecran_np(self, pts):
         px = self.W / 2 + (pts[:, 0] - self.cam_x) * self.zoom
         py = self.H / 2 - (pts[:, 1] - self.cam_y) * self.zoom
         return px, py
-
+ 
     def _mettre_a_jour_camera(self, x, y, vy, y_base, dt_reel):
         # Zoom automatique : on se rapproche à l'approche du sol
         h = max(y_base, 0.0)
@@ -418,7 +420,7 @@ class Affichage:
         marge_sol = 0.5 * self.H - 90
         cy = max(cy, marge_sol / zoom_cible)
         cx = x
-
+ 
         if not self._camera_initialisee:
             self.cam_x, self.cam_y, self.zoom = cx, cy, zoom_cible
             self._camera_initialisee = True
@@ -432,17 +434,21 @@ class Affichage:
         demi_h = 0.42 * self.H / self.zoom
         self.cam_x = float(np.clip(self.cam_x, x - demi_l, x + demi_l))
         self.cam_y = float(np.clip(self.cam_y, y - demi_h, y + demi_h))
-
+ 
     # ─────────────────────────────── dessin principal ─────────────────────────
-    def dessiner(self, etat, t1, t2, temps=None, statut="en cours", phi_max=math.radians(10)):
-        """Dessine une image complète puis l'affiche (flip + limitation à FPS)."""
+    def dessiner(self, etat, t1, t2, temps=None, statut="en cours", phi_max=math.radians(10), allumages=None):
+        """Dessine une image complète puis l'affiche (flip + limitation à FPS).
+ 
+        phi_max   : débattement maximal de la tuyère (rad), à prendre dans Fusee.phi_max.
+        allumages : (allumages utilisés, allumages maximum) pour les afficher, ou None.
+        """
         x, y, vx, vy, th, om, m_c = [float(v) for v in etat]
         phi = phi_max * (2 * t2 - 1)
         y_base = y - (L_FUSEE / 2) * math.cos(th)
         dt_sim = temps.dt_image if temps is not None else 1 / self.FPS
         dt_reel = 1 / self.FPS
         moteur = t1 > 0.001 and m_c > 0 and not self.explosee
-
+ 
         statut = str(statut).lower()
         en_cours = statut.startswith("en")
         if en_cours and not self.statut_precedent.startswith("en"):
@@ -456,15 +462,15 @@ class Affichage:
             moteur = False
         self.statut_precedent = statut
         self.t_sim += dt_sim
-
+ 
         # Trace (une position par image)
         if en_cours and (not self.trace or dt_sim > 0):
             self.trace.append((x, y))
             if len(self.trace) > 1500:
                 self.trace = self.trace[-1500:]
-
+ 
         self._mettre_a_jour_camera(x, y, vy, y_base, dt_reel)
-
+ 
         # Particules
         if moteur and dt_sim > 0:
             self._emettre(x, y, vx, vy, th, phi, t1, y_base, dt_sim)
@@ -472,7 +478,7 @@ class Affichage:
         self.feu.avancer(dt_part, frottement=2.5, gravite=0.0)
         self.fumee.avancer(dt_part, frottement=1.4, gravite=2.0)
         self.debris.avancer(dt_part, frottement=0.3, gravite=-9.81)
-
+ 
         self._dessiner_ciel()
         self._dessiner_montagnes()
         self._dessiner_nuages()
@@ -488,15 +494,15 @@ class Affichage:
         self._dessiner_particules_feu()
         if self.montrer_vecteur and not self.explosee:
             self._dessiner_vecteur(x, y, vx, vy)
-        self._dessiner_hud(x, y, vx, vy, th, om, m_c, t1, phi, y_base, temps, phi_max)
+        self._dessiner_hud(x, y, vx, vy, th, om, m_c, t1, phi, y_base, temps, phi_max, allumages)
         self._dessiner_minicarte(x, y)
         if not en_cours:
             self._dessiner_banniere(statut)
         self._dessiner_aide()
-
+ 
         pygame.display.flip()
         self.horloge.tick(self.FPS)
-
+ 
     # ─────────────────────────────── décor ────────────────────────────────────
     def _dessiner_ciel(self):
         a = float(np.clip((self.cam_y - 300) / 2200, 0, 1))
@@ -511,7 +517,7 @@ class Affichage:
         for ox in (dx - self.W, dx):
             for oy in (dy - self.H, dy):
                 self.ecran.blit(self.etoiles, (ox, oy))
-
+ 
     def _dessiner_montagnes(self):
         _, py_sol = self.monde_vers_ecran(0, 0)
         if py_sol < -50:
@@ -527,7 +533,7 @@ class Affichage:
             pts = list(zip(px[vis], py[vis]))
             pts = [(pts[0][0], self.H + 5)] + pts + [(pts[-1][0], self.H + 5)]
             pygame.draw.polygon(self.ecran, coul, pts)
-
+ 
     def _dessiner_nuages(self):
         for x, y, lm, hm, spr in self.nuages:
             px, py = self.monde_vers_ecran(x, y)
@@ -536,7 +542,7 @@ class Affichage:
                 continue
             s = self._mise_a_echelle(spr, int(w), int(h))
             self.ecran.blit(s, (px - w / 2, py - h / 2))
-
+ 
     def _mise_a_echelle(self, spr, w, h):
         w, h = max(w, 2), max(h, 2)
         cle = (id(spr), w // 4, h // 4)
@@ -547,7 +553,7 @@ class Affichage:
             s = pygame.transform.smoothscale(spr, (w, h))
             self._cache_echelle[cle] = s
         return s
-
+ 
     def _dessiner_reperes(self):
         # Graduations d'altitude (bord gauche)
         y_haut = self.cam_y + (self.H / 2) / self.zoom
@@ -565,7 +571,7 @@ class Affichage:
                 s = self._texte(f"{yy:4d} m", GRIS, self.police_petite)
                 self.ecran.blit(s, (xg - 18 - s.get_width(), py - s.get_height() / 2))
         pygame.draw.line(self.ecran, (255, 255, 255), (xg, 0), (xg, self.H), 1)
-
+ 
         # Limites latérales du domaine et plafond
         for xl in (-X_LIM, X_LIM):
             px, _ = self.monde_vers_ecran(xl, 0)
@@ -576,7 +582,7 @@ class Affichage:
         if 0 <= py <= self.H:
             for xx in range(0, self.W, 24):
                 pygame.draw.line(self.ecran, (255, 90, 80), (xx, py), (xx + 12, py), 2)
-
+ 
     def _dessiner_sol(self):
         _, py = self.monde_vers_ecran(0, 0)
         if py > self.H:
@@ -592,7 +598,7 @@ class Affichage:
         for k in range(k0, k0 + int(self.W / (pas * self.zoom)) + 3):
             px, _ = self.monde_vers_ecran(k * pas, 0)
             pygame.draw.line(self.ecran, (52, 50, 56), (px, top + 6), (px - 25, self.H), 1)
-
+ 
         # Aire d'atterrissage : dalle béton de ± 20 m, dessus à y = 0
         z = self.zoom
         g, _ = self.monde_vers_ecran(self.x_pad - 20, 0)
@@ -614,14 +620,14 @@ class Affichage:
         # Marque centrale
         pc, _ = self.monde_vers_ecran(self.x_pad, 0)
         pygame.draw.line(self.ecran, (255, 255, 255), (pc, top - max(3, int(1.2 * z))), (pc, top), 2)
-
+ 
     def _dessiner_trace(self):
         if len(self.trace) < 2:
             return
         pts = np.array(self.trace[::2] + [self.trace[-1]])
         px, py = self._monde_vers_ecran_np(pts)
         pygame.draw.lines(self.ecran, (120, 200, 255), False, list(zip(px, py)), 1)
-
+ 
     def _dessiner_halo_sol(self, x, y_base, t1):
         h = max(y_base, 0)
         if h > 120:
@@ -633,7 +639,7 @@ class Affichage:
         s = s.copy()
         s.fill((int(255 * intensite),) * 3, special_flags=pygame.BLEND_RGB_MULT)
         self.ecran.blit(s, (px - w, py - w * 0.35), special_flags=pygame.BLEND_RGB_ADD)
-
+ 
     # ─────────────────────────────── fusée ────────────────────────────────────
     @staticmethod
     def _points_tuyere(x, y, th, phi):
@@ -642,7 +648,7 @@ class Affichage:
         bx, by = -math.sin(th + phi), math.cos(th + phi)            # sens de la poussée
         sortie = (pivot[0] - L_TUYERE * bx, pivot[1] - L_TUYERE * by)
         return pivot, sortie, (-bx, -by)                           # (-b) = sens du jet
-
+ 
     def _sprite_a_echelle(self, img):
         """Redimensionne un sprite à l'échelle actuelle (avec cache)."""
         f = self.zoom / PPM_SPRITE
@@ -656,17 +662,17 @@ class Affichage:
             s = pygame.transform.smoothscale(img, (w, h))
             self._cache_echelle[cle] = s
         return s
-
+ 
     def _blit_tourne(self, img, centre_monde, angle_rad, flags=0):
         # θ en sens trigo, monde affiché avec y vers le haut -> même sens à l'écran,
         # et rotozoom tourne dans le sens antihoraire pour un angle positif.
         tourne = pygame.transform.rotozoom(img, math.degrees(angle_rad), 1.0)
         px, py = self.monde_vers_ecran(*centre_monde)
         self.ecran.blit(tourne, tourne.get_rect(center=(px, py)), special_flags=flags)
-
+ 
     def _dessiner_fusee(self, x, y, th, phi, t1, y_base):
         pivot, sortie, _ = self._points_tuyere(x, y, th, phi)
-
+ 
         # 1. Flamme (derrière la tuyère), additive
         if t1 > 0:
             lg = (10 + 30 * t1) * (1 + 0.07 * self.rng.standard_normal())       # m
@@ -675,14 +681,14 @@ class Affichage:
             img = pygame.transform.smoothscale(
                 self.img_flamme, (max(2, int(larg * self.zoom)), max(2, int(2 * lg * self.zoom))))
             self._blit_tourne(img, sortie, th + phi, pygame.BLEND_RGB_ADD)
-
+ 
         # 2. Tuyère (orientée θ + φ, pivot au centre de l'image)
         self._blit_tourne(self._sprite_a_echelle(self.img_tuyere), pivot, th + phi)
-
+ 
         # 3. Corps (centre de l'image = centre de masse)
         corps = self.img_corps_pieds if y_base < ALT_PIEDS else self.img_corps
         self._blit_tourne(self._sprite_a_echelle(corps), (x, y), th)
-
+ 
         # 4. Lueur au niveau de la tuyère
         if t1 > 0:
             r = max(3, int(2.2 * self.zoom * (0.6 + 0.6 * t1)))
@@ -690,7 +696,7 @@ class Affichage:
             px, py = self.monde_vers_ecran(*sortie)
             self.ecran.blit(g, (px - g.get_width() / 2, py - g.get_height() / 2),
                             special_flags=pygame.BLEND_RGB_ADD)
-
+ 
     def _dessiner_vecteur(self, x, y, vx, vy):
         px, py = self.monde_vers_ecran(x, y)
         k = 1.2   # px par m/s
@@ -699,13 +705,13 @@ class Affichage:
         a = math.atan2(qy - py, qx - px)
         for da in (2.6, -2.6):
             pygame.draw.line(self.ecran, JAUNE, (qx, qy), (qx + 9 * math.cos(a + da), qy + 9 * math.sin(a + da)), 2)
-
+ 
     # ─────────────────────────────── particules ───────────────────────────────
     def _emettre(self, x, y, vx, vy, th, phi, t1, y_base, dt):
         _, sortie, (jx, jy) = self._points_tuyere(x, y, th, phi)
         rng = self.rng
         v_fusee = np.array([vx, vy])
-
+ 
         def nuage(n, vitesse, dispersion, vie, taille, croissance):
             n = int(n) + (1 if rng.random() < (n - int(n)) else 0)
             if n <= 0:
@@ -719,7 +725,7 @@ class Affichage:
             # répartir les naissances sur la durée de l'image (sinon : "paquets")
             pos += (vit - v_fusee) * rng.uniform(0, dt, n)[:, None]
             return (pos, vit, rng.uniform(*vie, n), rng.uniform(*taille, n), np.full(n, croissance))
-
+ 
         n_feu = min(40, 220 * t1 * dt)
         p = nuage(n_feu, 120 + 80 * t1, 0.08, (0.12, 0.28), (1.0, 1.8), 5.0)
         if p:
@@ -737,7 +743,7 @@ class Affichage:
                 pos = np.stack([x + rng.normal(0, 3, n), np.full(n, 0.5)], 1)
                 vit = np.stack([sens * rng.uniform(25, 70, n), rng.uniform(1, 8, n)], 1)
                 self.fumee.ajouter(pos, vit, rng.uniform(2, 4, n), rng.uniform(1.5, 3, n), np.full(n, 3.0))
-
+ 
     def _exploser(self, x, y, vx, vy):
         self.explosee = True
         rng = self.rng
@@ -759,7 +765,7 @@ class Affichage:
         vit = np.stack([np.cos(ang) * v, np.sin(ang) * v], 1)
         self.debris.ajouter(np.tile([x, max(y, 3)], (n3, 1)), vit, rng.uniform(2, 4, n3),
                             rng.uniform(0.4, 0.9, n3), np.zeros(n3))
-
+ 
     def _disque(self, couleur, rayon, additif):
         cle = (couleur, rayon, additif)
         s = self._cache_disques.get(cle)
@@ -767,7 +773,7 @@ class Affichage:
             s = _disque_doux(rayon, couleur, additif)
             self._cache_disques[cle] = s
         return s
-
+ 
     def _blits_particules(self, sys, couleur_de, alpha_de, additif):
         if len(sys.age) == 0:
             return
@@ -787,7 +793,7 @@ class Affichage:
                 self.ecran.blit(s, p, special_flags=pygame.BLEND_RGB_ADD)
         else:
             self.ecran.blits(seq, doreturn=False)
-
+ 
     def _alpha_variante(self, surf, alpha):
         cle = (id(surf), alpha)
         s = self._cache_disques.get(cle)
@@ -796,11 +802,11 @@ class Affichage:
             s.fill((255, 255, 255, alpha), special_flags=pygame.BLEND_RGBA_MULT)
             self._cache_disques[cle] = s
         return s
-
+ 
     _RAMPE_FEU = [(0, (190, 180, 150)), (0.2, (190, 140, 70)), (0.45, (170, 80, 25)),
                   (0.75, (100, 30, 8)), (1.0, (25, 6, 3))]
     _RAMPE_FUMEE = [(0, (200, 170, 150)), (0.3, (150, 140, 140)), (1.0, (110, 110, 120))]
-
+ 
     def _dessiner_particules_feu(self):
         def coul(k):
             return tuple(int(c) for c in _rampe(k / 7, self._RAMPE_FEU))
@@ -811,33 +817,33 @@ class Affichage:
             for i in range(len(px)):
                 c = _rampe(self.debris.rapport_age[i], [(0, (255, 230, 150)), (1, (120, 40, 20))])
                 pygame.draw.circle(self.ecran, c, (int(px[i]), int(py[i])), max(1, int(0.5 * self.zoom)))
-
+ 
     def _dessiner_particules_fumee(self):
         def coul(k):
             return tuple(int(c) for c in _rampe(k / 7, self._RAMPE_FUMEE))
-
+ 
         def alpha(k):
             return int(170 * (1 - k / 8) ** 1.3)
         self._blits_particules(self.fumee, coul, alpha, False)
-
+ 
     # ─────────────────────────────── HUD ──────────────────────────────────────
     def _panneau(self, rect, alpha=150):
         s = pygame.Surface(rect.size, pygame.SRCALPHA)
         pygame.draw.rect(s, (10, 14, 28, alpha), s.get_rect(), border_radius=10)
         pygame.draw.rect(s, (255, 255, 255, 40), s.get_rect(), 1, border_radius=10)
         self.ecran.blit(s, rect.topleft)
-
-    def _dessiner_hud(self, x, y, vx, vy, th, om, m_c, t1, phi, y_base, temps, phi_max):
-        r = pygame.Rect(self.W - 312, 12, 300, 278)
+ 
+    def _dessiner_hud(self, x, y, vx, vy, th, om, m_c, t1, phi, y_base, temps, phi_max, allumages=None):
+        r = pygame.Rect(self.W - 312, 12, 300, 278 + (22 if allumages is not None else 0))
         self._panneau(r)
         X0, Y0, dy = r.x + 14, r.y + 12, 22
-
+ 
         def ligne(i, nom, valeur, ok=None):
             c = BLANC if ok is None else (VERT if ok else ROUGE)
             self.ecran.blit(self._texte(nom, GRIS), (X0, Y0 + i * dy))
             s = self._texte(valeur, c)
             self.ecran.blit(s, (r.right - 14 - s.get_width(), Y0 + i * dy))
-
+ 
         dx = x - self.x_pad
         ligne(0, "temps", f"{self.t_sim:6.1f} s")
         ligne(1, "altitude (base)", f"{y_base:7.1f} m")
@@ -846,7 +852,7 @@ class Affichage:
         ligne(4, "vy", f"{vy:+7.2f} m/s", abs(vy) < SEUILS["vy"])
         ligne(5, "theta", f"{math.degrees(th):+7.2f} deg", abs(th) < SEUILS["theta"])
         ligne(6, "omega", f"{om:+7.3f} rad/s", abs(om) < SEUILS["omega"])
-
+ 
         def barre(i, nom, frac_g, frac_d, couleur, valeur):
             yb = Y0 + i * dy + 8
             self.ecran.blit(self._texte(nom, GRIS), (X0, yb))
@@ -859,7 +865,7 @@ class Affichage:
             s = self._texte(valeur, BLANC)
             self.ecran.blit(s, (r.right - 14 - s.get_width(), yb))
             return bar
-
+ 
         barre(7, "poussee t1", 0, float(np.clip(t1, 0, 1)), ORANGE, f"{t1:4.2f}")
         f = 0.5 + 0.5 * float(np.clip(phi / phi_max, -1, 1))          # 0,5 = tuyère dans l'axe
         bar = barre(8, "tuyere phi", min(f, 0.5), max(f, 0.5), (120, 190, 255), f"{math.degrees(phi):+5.1f} deg")
@@ -867,23 +873,31 @@ class Affichage:
         frac = float(np.clip(m_c / 4000.0, 0, 1))
         c = VERT if frac > 0.25 else (ORANGE if frac > 0.1 else ROUGE)
         barre(9, "carburant", 0, frac, c, f"{m_c:5.0f} kg")
-        yb = Y0 + 10 * dy + 18
-
+        if allumages is not None:
+            n, n_max = allumages
+            restants = n_max - n
+            frac_a = restants / n_max if n_max else 0.0
+            c_a = VERT if restants >= 2 else (ORANGE if restants == 1 else ROUGE)
+            barre(10, "allumages", 0, frac_a, c_a, f"{restants}/{n_max}")
+            yb = Y0 + 11 * dy + 18
+        else:
+            yb = Y0 + 10 * dy + 18
+ 
         # Vitesse du temps
         txt = temps.texte() if temps is not None else "x1"
         c = JAUNE if (temps is not None and (temps.pause or temps.vitesse != 1)) else BLANC
         self.ecran.blit(self._texte("vitesse du temps", GRIS), (X0, yb))
         s = self._texte(txt, c)
         self.ecran.blit(s, (r.right - 14 - s.get_width(), yb))
-
+ 
     def _dessiner_minicarte(self, x, y):
         w, h = 150, 225                     # 2000 m x 3000 m
         r = pygame.Rect(self.W - w - 12, self.H - h - 40, w, h)
         self._panneau(r, 130)
-
+ 
         def conv(xm, ym):
             return (r.x + (xm + X_LIM) / (2 * X_LIM) * w, r.bottom - ym / Y_PLAFOND * h)
-
+ 
         pygame.draw.line(self.ecran, (110, 100, 100), conv(-X_LIM, 0), conv(X_LIM, 0), 2)
         g, _ = conv(self.x_pad - 20, 0)
         d, _ = conv(self.x_pad + 20, 0)
@@ -894,7 +908,7 @@ class Affichage:
         px, py = conv(x, y)
         pygame.draw.circle(self.ecran, BLANC, (int(px), int(py)), 3)
         self.ecran.blit(self._texte("vue d'ensemble", GRIS, self.police_petite), (r.x + 8, r.y + 6))
-
+ 
     def _dessiner_banniere(self, statut):
         if statut.startswith("succ"):
             titre, sous, c = "ATTERRISSAGE RÉUSSI", "Posé dans les tolérances.", VERT
@@ -922,15 +936,15 @@ class Affichage:
             s.set_alpha(int(255 * a))
             self.ecran.blit(s, (rect.centerx - s.get_width() // 2, yy))
             yy += s.get_height() + 6
-
+ 
     def _dessiner_aide(self):
         s = self._texte("+/- vitesse du temps   P pause   T trace   V vecteur   molette zoom   0 zoom auto",
                         BLANC, self.police_petite)
         r = pygame.Rect(6, self.H - s.get_height() - 14, s.get_width() + 16, s.get_height() + 8)
         self._panneau(r, 140)
         self.ecran.blit(s, (r.x + 8, r.y + 4))
-
-
+ 
+ 
 # ════════════════════════════════════════════════════════════════════════════
 #  Démo : trajectoire SCRIPTÉE (ce n'est pas la physique de fusee.py !)
 #  Elle sert seulement à vérifier le rendu, la caméra et le contrôle du temps.
@@ -940,12 +954,12 @@ def _demo():
     temps = ControleTemps(dt=0.02, fps=aff.FPS)
     rng = np.random.default_rng()
     dt = temps.dt
-
+ 
     def nouvel_episode():
         return dict(x=rng.uniform(-200, 200), y=rng.uniform(1000, 2000), vx=rng.uniform(-20, 20),
                     vy=rng.uniform(-150, -50), th=math.radians(rng.uniform(-10, 10)), om=0.0,
                     m_c=4000.0, t=0.0, rate=rng.random() < 0.3, statut="en cours", t1=0.0, t2=0.5)
-
+ 
     s = nouvel_episode()
     while aff.ouverte:
         for event in pygame.event.get():
@@ -953,7 +967,7 @@ def _demo():
             temps.gerer_evenement(event)
             if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
                 s = nouvel_episode()
-
+ 
         for _ in range(temps.pas_a_faire()):
             if s["statut"] != "en cours":
                 break
@@ -979,11 +993,11 @@ def _demo():
                 ok = abs(s["vy"]) < 5 and abs(s["vx"]) < 2 and abs(s["th"]) < math.radians(5) and abs(s["x"]) < 20
                 s["statut"] = "succes" if ok else "crash"
                 s["y"] = 21 * math.cos(s["th"])
-
+ 
         etat = (s["x"], s["y"], s["vx"], s["vy"], s["th"], s["om"], s["m_c"])
         aff.dessiner(etat, s["t1"], s["t2"], temps, s["statut"])
     pygame.quit()
-
-
+ 
+ 
 if __name__ == "__main__":
     _demo()
