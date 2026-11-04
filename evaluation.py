@@ -29,7 +29,7 @@ def voler(genome,fusee):
 def cout (fusee):
     score=0
     y_base=fusee.y-0.5*fusee.L*np.cos(fusee.theta)
-    score+=POIDS_X*abs(fusee.x-fusee.x_pad)/fusee.tol_x
+    score+=POIDS_X*max(0.0,abs(fusee.x-fusee.x_pad)-fusee.tol_x)/fusee.tol_x
     score+=POIDS_VX*abs(fusee.vx)/fusee.tol_vx
     score+=POIDS_VY*abs(fusee.vy)/fusee.tol_vy
     score+=POIDS_THETA*abs(fusee.theta)/fusee.tol_theta
@@ -58,15 +58,20 @@ def fusee_test(x, y_base, vx, vy, theta, omega, resultat):
     fusee.fini = True
     return fusee
 
-def evaluer(genome,graines):
+def evaluer_detail(genome,graines):
     couts=[]
+    n_succes=0
     for g in graines :
         rng_depart=np.random.default_rng(g)
         fusee=Fusee(rng_depart)
         fusee=voler(genome,fusee)
         couts.append(cout(fusee))
-    return float(np.mean(couts))
+        if fusee.resultat=="succes":
+            n_succes+=1
+    return float(np.mean(couts)), n_succes
 
+def evaluer(genome,graines):
+    return evaluer_detail(genome,graines)[0]
 
     
 

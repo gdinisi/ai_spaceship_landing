@@ -9,13 +9,13 @@ from matplotlib.ticker import MaxNLocator
 
 TAILLE_POPULATION=100
 NOMBRE_PARENTS=10
-SIGMA=0.05
-NOMBRE_GENERATIONS=200
+SIGMA=0.02
+NOMBRE_GENERATIONS=150
 NOMBRE_DEPARTS=10
 
-FICHIER_DEPART = None
-FICHIER_SORTIE = "nouveau_genome_v1.npy"
-FICHIER_COURBE = "nouveau_evolution1.png"
+FICHIER_DEPART = "nouveau_genome_v1.npy"
+FICHIER_SORTIE = "nouveau_genome_v2.npy"
+FICHIER_COURBE = "nouveau_evolution2.png"
 
 def population_initiale(rng):
     population=[]
@@ -62,23 +62,25 @@ if __name__=="__main__":
         population=population_initiale(rng)
     else:
         population=population_depuis_genome(np.load(FICHIER_DEPART),rng)
-        record=evaluer(population[0],graines_test)
+        record, succes_depart = evaluer_detail(population[0],graines_test)
         print(f"démarrage à chaud depuis {FICHIER_DEPART}")
-        print(f"coût de validation du pilote de départ : {record:.1f}")
+        print(f"pilote de départ : coût {record:.1f} | succès {succes_depart}/{len(graines_test)}")
 
     meilleurs_couts=[]
     couts_moy=[]
     couts_de_validation=[]
+    succes_de_validation=[]
     debut=time.perf_counter()
     for i in range(NOMBRE_GENERATIONS):
         population, meilleur_cout, cout_moy =generation_suivante(population,rng)
         meilleurs_couts.append(meilleur_cout)
         couts_moy.append(cout_moy)
-        meilleur_cout_jeu_test =evaluer(population[0],graines_test)
-        couts_de_validation.append(meilleur_cout_jeu_test)
-        print(f"gen {i+1} | moyen {couts_moy[i]:.1f} | validation {couts_de_validation[i]:.1f} | meilleur {meilleurs_couts[i]:.1f} | {time.perf_counter()-debut:.1f} s")
-        if couts_de_validation[i]<record:
-            record=couts_de_validation[i]
+        cout_val, succes_val = evaluer_detail(population[0],graines_test)
+        couts_de_validation.append(cout_val)
+        succes_de_validation.append(succes_val)
+        print(f"gen {i+1} | moyen {couts_moy[i]:.1f} | validation {cout_val:.1f} | succès {succes_val}/{len(graines_test)} | meilleur {meilleurs_couts[i]:.1f} | {time.perf_counter()-debut:.1f} s")
+        if cout_val<record:
+            record=cout_val
             np.save(FICHIER_SORTIE,population[0])
             print("**nouveau record**")
         plt.clf()
