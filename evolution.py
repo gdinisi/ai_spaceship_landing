@@ -13,9 +13,9 @@ SIGMA=0.05
 NOMBRE_GENERATIONS=200
 NOMBRE_DEPARTS=10
 
-FICHIER_DEPART = None
-FICHIER_SORTIE = "genome_v3.1.npy"
-FICHIER_COURBE = "evolution3.1.png"
+FICHIER_DEPART = "genome_v3.1.npy"
+FICHIER_SORTIE = "genome_v3.2.npy"
+FICHIER_COURBE = "evolution3.2.png"
 
 def population_initiale(rng):
     population=[]
