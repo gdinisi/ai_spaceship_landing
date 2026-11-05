@@ -8,7 +8,7 @@ from affichage import Affichage, ControleTemps
 from evaluation import DT
 from pilote import reconstruire, normaliser, propagation
  
-FICHIER_GENOME = Path(__file__).parent / "genome_v3.2.npy"
+FICHIER_GENOME = Path(__file__).parent / "genome_v3.3.npy"
  
 vitesse_gaz=0.007 #variation par image
 vitesse_tuyere=0.02 #variation par image

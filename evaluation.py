@@ -7,7 +7,7 @@ graine=42
 DT=0.02
 ECHELLE_ALTITUDE=50
 MALUS=20
-BONUS=15
+BONUS=18
 POIDS_X=3
 POIDS_Y=1
 POIDS_VX=1
@@ -15,6 +15,7 @@ POIDS_VY=1
 POIDS_THETA=1
 POIDS_OMEGA=1
 POIDS_CARBURANT=6
+FRACTION_CIBLE=0.5
 
 
 
@@ -30,10 +31,10 @@ def cout (fusee):
     score=0
     y_base=fusee.y-0.5*fusee.L*np.cos(fusee.theta)
     score+=POIDS_X*max(0.0,abs(fusee.x-fusee.x_pad)-fusee.tol_x)/fusee.tol_x
-    score+=POIDS_VX*abs(fusee.vx)/fusee.tol_vx
-    score+=POIDS_VY*abs(fusee.vy)/fusee.tol_vy
-    score+=POIDS_THETA*abs(fusee.theta)/fusee.tol_theta
-    score+=POIDS_OMEGA*abs(fusee.omega)/fusee.tol_omega
+    score+=POIDS_VX*abs(fusee.vx)/(FRACTION_CIBLE*fusee.tol_vx)
+    score+=POIDS_VY*abs(fusee.vy)/(FRACTION_CIBLE*fusee.tol_vy)
+    score+=POIDS_THETA*abs(fusee.theta)/(FRACTION_CIBLE*fusee.tol_theta)
+    score+=POIDS_OMEGA*abs(fusee.omega)/(FRACTION_CIBLE*fusee.tol_omega)
     score+=POIDS_Y*max(0.0,y_base)/ECHELLE_ALTITUDE
     score+=POIDS_CARBURANT*(fusee.m_c0-fusee.m_c)/fusee.m_c0
     if fusee.resultat=="succes":

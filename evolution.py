@@ -9,13 +9,13 @@ from matplotlib.ticker import MaxNLocator
 
 TAILLE_POPULATION=100
 NOMBRE_PARENTS=10
-SIGMA=0.03
+SIGMA=0.02
 NOMBRE_GENERATIONS=100
-NOMBRE_DEPARTS=10
+NOMBRE_DEPARTS=20
 
-FICHIER_DEPART = "genome_v3.2.npy"
-FICHIER_SORTIE = "genome_v3.3.npy"
-FICHIER_COURBE = "evolution3.3.png"
+FICHIER_DEPART = "genome_v3.3.npy"
+FICHIER_SORTIE = "genome_v3.4.npy"
+FICHIER_COURBE = "evolution3.4.png"
 
 def population_initiale(rng):
     population=[]
@@ -55,7 +55,7 @@ def generation_suivante(population,rng):
 
 if __name__=="__main__":
     rng=np.random.default_rng(0)
-    graines_test=np.random.default_rng(12345).integers(0,10**9,size=20)
+    graines_test=np.random.default_rng(12345).integers(0,10**9,size=50)
 
     record=np.inf
     if FICHIER_DEPART is None:
