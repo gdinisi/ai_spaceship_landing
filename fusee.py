@@ -24,7 +24,7 @@ class Fusee:
     y_lim=3000.0
     theta_lim=np.pi/2
     t1_min = 0.4
-    n_allumages_max = 3
+    n_allumages_max =2
 
 
 
