@@ -461,7 +461,8 @@ class Affichage:
             self.temps_fin += dt_reel
             moteur = False
         self.statut_precedent = statut
-        self.t_sim += dt_sim
+        if en_cours:
+            self.t_sim += dt_sim
  
         # Trace (une position par image)
         if en_cours and (not self.trace or dt_sim > 0):
